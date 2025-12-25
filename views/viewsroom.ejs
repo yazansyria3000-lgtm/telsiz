@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sesli Sohbet</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    body { background: #2c2f33; color: white; font-family: sans-serif; text-align: center; }
+    #status { color: #7289da; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>🎙 Sesli Sohbet Odası</h1>
+  <p>Oda ID: <%= roomId %></p>
+  <div id="status">Bağlanılıyor...</div>
+  <div id="audio-grid"></div>
+
+  <script>
+    const socket = io('/');
+    const myPeer = new Peer();
+    const audioGrid = document.getElementById('audio-grid');
+
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      document.getElementById('status').innerText = "Mikrofon Aktif - Konuşabilirsin";
+
+      myPeer.on('call', call => {
+        call.answer(stream);
+        const audio = document.createElement('audio');
+        call.on('stream', userStream => addAudio(audio, userStream));
+      });
+
+      socket.on('user-connected', userId => {
+        const call = myPeer.call(userId, stream);
+        const audio = document.createElement('audio');
+        call.on('stream', userStream => addAudio(audio, userStream));
+      });
+
+      myPeer.on('open', id => {
+        socket.emit('join-room', "<%= roomId %>", id);
+      });
+    });
+
+    function addAudio(audio, stream) {
+      audio.srcObject = stream;
+      audio.addEventListener('loadedmetadata', () => audio.play());
+      audioGrid.append(audio);
+    }
+  </script>
+</body>
+</html>
